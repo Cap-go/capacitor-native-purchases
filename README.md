@@ -51,7 +51,7 @@ The only **free**, **battle-tested** in-app purchase plugin for Capacitor with f
 - **Complete feature set** - In-app products AND subscriptions with base plans
 - **Same JavaScript API** - Compatible interface with paid alternatives
 - **Comprehensive validation** - Built-in receipt/token validation examples
-- **Modern package management** - Supports both Swift Package Manager (SPM) and CocoaPods (SPM-ready for Capacitor 8)
+- **Modern package management** - Supports both Swift Package Manager (SPM) and CocoaPods (SPM-ready for Capacitor 9)
 - **Production-ready** - Extensive documentation, testing guides, refund handling
 
 Perfect for apps monetizing through one-time purchases or recurring subscriptions.
@@ -64,12 +64,26 @@ The most complete doc is available here: https://capgo.app/docs/plugins/native-p
 
 | Plugin version | Capacitor compatibility | Maintained |
 | -------------- | ----------------------- | ---------- |
-| v8.\*.\*       | v8.\*.\*                | ✅          |
+| v9.\*.\* | v9.\*.\* | ✅ |
+| v8.\*.\* | v8.\*.\* | On demand |
 | v7.\*.\*       | v7.\*.\*                | On demand   |
 | v6.\*.\*       | v6.\*.\*                | ❌          |
 | v5.\*.\*       | v5.\*.\*                | ❌          |
 
-> **Note:** The major version of this plugin follows the major version of Capacitor. Use the version that matches your Capacitor installation (e.g., plugin v8 for Capacitor 8). Only the latest major version is actively maintained.
+> **Note:** The major version of this plugin follows the major version of Capacitor. Use the version that matches your Capacitor installation (e.g., plugin v9 for Capacitor 9). Only the latest major version is actively maintained.
+
+## Migrating from v8 to v9
+
+v9 of `@capgo/native-purchases` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
+
+```bash
+npm install @capacitor/core@^9.0.0 @capacitor/cli@^9.0.0 @capacitor/ios@^9.0.0 @capacitor/android@^9.0.0 @capgo/native-purchases@^9.0.0
+npx cap sync
+```
+
+Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
+
+No plugin API was removed: the JavaScript API of v9 is the same as v8.
 
 ## Install
 
