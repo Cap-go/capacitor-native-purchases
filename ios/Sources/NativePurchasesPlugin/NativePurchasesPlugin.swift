@@ -120,6 +120,7 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
         let quantity = call.getInt("quantity", 1)
         let appAccountToken = call.getString("appAccountToken")
         let billingPlanType = call.getString("billingPlanType")
+        let introductoryOfferEligibilityJWS = call.getString("introductoryOfferEligibilityJWS")
         let autoAcknowledge = call.getBool("autoAcknowledgePurchases") ?? true
 
         if productIdentifier.isEmpty {
@@ -142,6 +143,12 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                 if let token = appAccountToken, !token.isEmpty, let uuid = UUID(uuidString: token) {
                     purchaseOptions.insert(.appAccountToken(uuid))
                 }
+                #if compiler(>=6.1)
+                // Server-signed eligibility for the introductory offer (Xcode 16.4+ SDK, back-deployed to iOS 15).
+                if let jws = introductoryOfferEligibilityJWS, !jws.isEmpty {
+                    purchaseOptions.insert(.introductoryOfferEligibility(compactJWS: jws))
+                }
+                #endif
                 switch self.billingPlanPurchaseOption(from: billingPlanType) {
                 case .none:
                     break

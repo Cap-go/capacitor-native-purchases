@@ -1295,6 +1295,12 @@ export interface NativePurchasesPlugin {
    *                                  - Android: Can be any obfuscated string (max 64 chars), maps to ObfuscatedAccountId
    *                                  SECURITY: DO NOT use PII like emails in cleartext - use UUID or hashed value.
    *                                  RECOMMENDED: Use UUID v5 with deterministic generation for cross-platform compatibility.
+   * @param options.introductoryOfferEligibilityJWS - Only iOS, a compact JWS signed by your server that tells the App Store whether
+   *                                                  this customer is eligible for the product's introductory offer
+   *                                                  (`Product.PurchaseOption.introductoryOfferEligibility(compactJWS:)`). Create it with the
+   *                                                  App Store Server Library (`IntroductoryOfferEligibilitySignatureCreator`) for this product and the
+   *                                                  customer's `appTransactionId`. Omit it to let the App Store decide eligibility as before.
+   *                                                  Requires a native build made with the Xcode 16.4+ SDK (ignored otherwise); back-deployed to iOS 15.
    * @param options.isConsumable - Only Android, when true the purchase token is consumed after granting entitlement (for consumable in-app items). Defaults to false.
    * @param options.autoAcknowledgePurchases - When false, this purchase is not auto-finished/acknowledged when
    *                                           `autoFinishTransactions` is also true. Does not disable auto-finishing on
@@ -1323,6 +1329,7 @@ export interface NativePurchasesPlugin {
     quantity?: number;
     billingPlanType?: 'monthly' | 'upFront';
     appAccountToken?: string;
+    introductoryOfferEligibilityJWS?: string;
     isConsumable?: boolean;
     autoAcknowledgePurchases?: boolean;
     oldPurchaseToken?: string;
