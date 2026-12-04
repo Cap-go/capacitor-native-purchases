@@ -1298,9 +1298,14 @@ export interface NativePurchasesPlugin {
    * @param options.introductoryOfferEligibilityJWS - Only iOS, a compact JWS signed by your server that tells the App Store whether
    *                                                  this customer is eligible for the product's introductory offer
    *                                                  (`Product.PurchaseOption.introductoryOfferEligibility(compactJWS:)`). Create it with the
-   *                                                  App Store Server Library (`IntroductoryOfferEligibilitySignatureCreator`) for this product and the
-   *                                                  customer's `appTransactionId`. Omit it to let the App Store decide eligibility as before.
-   *                                                  Requires a native build made with the Xcode 16.4+ SDK (ignored otherwise); back-deployed to iOS 15.
+   *                                                  App Store Server Library (`IntroductoryOfferEligibilitySignatureCreator`) on your server for this
+   *                                                  product and the customer's `appTransactionId`. The plugin does not return `appTransactionId` as a
+   *                                                  field: read the `appTransactionId` claim from the payload of `getAppTransaction()`'s
+   *                                                  `jwsRepresentation` (iOS 16+), or natively from StoreKit's `AppTransaction.appTransactionID`
+   *                                                  (iOS 16+) or `Transaction.appTransactionID` (iOS 15+), both back-deployed by Apple.
+   *                                                  Omit it to let the App Store decide eligibility as before.
+   *                                                  Requires a native build made with Xcode 16.3+ (Swift 6.1, iOS 18.4 SDK); older builds ignore it.
+   *                                                  The purchase option itself is back-deployed to iOS 15.
    * @param options.isConsumable - Only Android, when true the purchase token is consumed after granting entitlement (for consumable in-app items). Defaults to false.
    * @param options.autoAcknowledgePurchases - When false, this purchase is not auto-finished/acknowledged when
    *                                           `autoFinishTransactions` is also true. Does not disable auto-finishing on

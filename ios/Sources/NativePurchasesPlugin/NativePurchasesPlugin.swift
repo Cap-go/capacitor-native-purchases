@@ -144,7 +144,7 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                     purchaseOptions.insert(.appAccountToken(uuid))
                 }
                 #if compiler(>=6.1)
-                // Server-signed eligibility for the introductory offer (Xcode 16.4+ SDK, back-deployed to iOS 15).
+                // Server-signed eligibility for the introductory offer (Xcode 16.3+ / iOS 18.4 SDK, back-deployed to iOS 15).
                 if let jws = introductoryOfferEligibilityJWS, !jws.isEmpty {
                     purchaseOptions.insert(.introductoryOfferEligibility(compactJWS: jws))
                 }
