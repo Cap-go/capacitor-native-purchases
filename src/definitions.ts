@@ -1385,7 +1385,7 @@ export interface NativePurchasesPlugin {
    * The underlying native billing client does not support concurrent product
    * queries, and doing so causes a race condition that may result in errors
    * or missing data. To fetch multiple products at once, use `getProducts`
-   * instead — it accepts an array of identifiers and is race-condition-free.
+   * instead, since it accepts an array of identifiers and is race-condition-free.
    *
    * @example
    * // ❌ Avoid: causes race condition
@@ -1590,7 +1590,7 @@ export interface NativePurchasesPlugin {
    * **Important:** In Google Play Billing Library 8.x, consumed purchases can no longer
    * be queried via getPurchases(). Once consumed, the purchase is gone.
    *
-   * Android only — iOS does not have a separate consume concept.
+   * Android only. iOS does not have a separate consume concept.
    * On iOS and web, this method rejects with an error.
    *
    * @param options - The purchase to consume
@@ -1622,7 +1622,7 @@ export interface NativePurchasesPlugin {
   consumePurchase(options: { purchaseToken: string }): Promise<void>;
 
   /**
-   * Get the user's current App Store / Google Play storefront — the country
+   * Get the user's current App Store / Google Play storefront: the country
    * their store account is registered to.
    *
    * iOS: reads StoreKit 2 `Storefront.current`. `countryCode` is ISO 3166-1
@@ -1640,7 +1640,7 @@ export interface NativePurchasesPlugin {
    * can be adopted deliberately rather than as a mid-major breaking change.
    *
    * Resolves a `countryCode` of `""` (it does not reject) when the storefront
-   * can't be determined on either platform — e.g. apps distributed via iOS
+   * can't be determined on either platform, e.g. apps distributed via iOS
    * alternative distribution, or Google Play billing being unavailable.
    *
    * Useful for region-dependent logic such as localized offers/pricing and
