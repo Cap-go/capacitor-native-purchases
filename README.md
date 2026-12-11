@@ -1866,8 +1866,6 @@ With `autoFinishTransactions: true` (the default), call `restorePurchases()` at 
 
 `Product.subscriptionPeriod` is now optional. Android omits it on prepaid (non-recurring) offers, which have price only. The period is present for infinite recurring phases, or for finite recurring phases on installment offers. Reading `product.subscriptionPeriod.unit` without a check is a TypeScript error. Use optional chaining, for example `product.subscriptionPeriod?.unit`. See [`Product`](#product).
 
-## API
-
 <!-- capgo-related-plugins:start -->
 ## Related Capgo Plugins
 
@@ -1877,6 +1875,8 @@ With `autoFinishTransactions: true` (the default), call `restorePurchases()` at 
 - [`@capgo/capacitor-pay`](https://github.com/Cap-go/capacitor-pay) ([docs](https://capgo.app/docs/plugins/pay/)) — Use `capacitor-pay` (Apple Pay / Google Pay) for physical goods & external services, and `capacitor-native-purchases` (StoreKit / Play Billing) for in-app digital goods & subscriptions.
 
 <!-- capgo-related-plugins:end -->
+
+## API
 
 <docgen-index>
 
