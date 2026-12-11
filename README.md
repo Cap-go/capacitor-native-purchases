@@ -1,13 +1,15 @@
-# native-purchases
+# Capacitor In-App Purchases Plugin: Native Purchases and Subscriptions
 
 Sell in-app purchases and subscriptions in your Capacitor app with StoreKit on iOS and Google Play Billing on Android, without a third-party payments service.
+
+`@capgo/native-purchases` is a Capacitor plugin for iOS and Android, usable in Ionic and plain Capacitor apps.
 
 <a href="https://capgo.app/?ref=plugin_native_purchases"><img src="https://capgo.app/readme-banner.svg?repo=Cap-go/capacitor-native-purchases" alt="Capgo - Build Capacitor apps with AI, ship updates instantly" /></a>
 
 <div align="center">
   <p><b>Capgo</b>: push fixes to your Capacitor users in minutes, build signed iOS and Android apps without a Mac, and roll back in one click.</p>
   <h2><a href="https://capgo.app/register/?ref=plugin_native_purchases">➡️ Get started for free</a></h2>
-  <p>14-day unlimited free trial. No credit card required</p>
+  <p>14-day free trial. No credit card required</p>
 </div>
 
 > 🤖 **Building with an AI coding agent?** Install [Capgo skills](https://capgo.app/skills/?ref=plugin_native_purchases) so Claude Code, Codex, Cursor, Copilot, or Gemini CLI know how to install and use `@capgo/native-purchases` in your Capacitor app: `npx skills add Cap-go/capgo-skills`. Then ask your agent: *"Add @capgo/native-purchases to my Capacitor app and wire it up."* [Agent setup guides](https://capgo.app/agents/?ref=plugin_native_purchases) · [Hosted MCP](https://capgo.app/docs/ai/mcp/?ref=plugin_native_purchases)
@@ -37,11 +39,15 @@ We build, improve and fix our plugins with heavy use of AI, so issues usually ge
 - **Server validation**: receipt data, purchase tokens, and the `transactionUpdated` event on iOS and Android (`transactionVerificationFailed` is iOS only).
 - **Platforms**: iOS and Android. Web mocks the purchase calls for development, except `consumePurchase()`, which is Android only.
 
-## In-app Purchases Made Easy
+<a id="in-app-purchases-made-easy"></a>
+
+## Capacitor in-app purchases and subscriptions made easy
 
 This plugin allows you to implement in-app purchases and subscriptions in your Capacitor app using native APIs.
 
-## Why Native Purchases?
+<a id="why-native-purchases"></a>
+
+## Why use the Capacitor Native Purchases plugin?
 
 The only **free**, **battle-tested** in-app purchase plugin for Capacitor with full feature parity:
 
@@ -58,9 +64,13 @@ Perfect for apps monetizing through one-time purchases or recurring subscription
 
 ## Documentation
 
-The most complete doc is available here: https://capgo.app/docs/plugins/native-purchases/
+Read the full [Capacitor In-App Purchases plugin documentation](https://capgo.app/docs/plugins/native-purchases/) on the Capgo docs, or start with the [Capacitor In-App Purchases getting started guide](https://capgo.app/docs/plugins/native-purchases/getting-started/).
 
-## Compatibility
+Moving from Cordova? Follow the [cordova-plugin-purchase to Capacitor migration guide](https://capgo.app/blog/cordova-plugin-purchase-alternative/).
+
+<a id="compatibility"></a>
+
+## Capacitor version compatibility
 
 | Plugin version | Capacitor compatibility | Maintained |
 | -------------- | ----------------------- | ---------- |
@@ -72,20 +82,9 @@ The most complete doc is available here: https://capgo.app/docs/plugins/native-p
 
 > **Note:** The major version of this plugin follows the major version of Capacitor. Use the version that matches your Capacitor installation (e.g., plugin v9 for Capacitor 9). Only the latest major version is actively maintained.
 
-## Migrating from v8 to v9
+<a id="install"></a>
 
-v9 of `@capgo/native-purchases` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
-
-```bash
-npm install @capacitor/core@^9.0.0 @capacitor/cli@^9.0.0 @capacitor/ios@^9.0.0 @capacitor/android@^9.0.0 @capgo/native-purchases@^9.0.0
-npx cap sync
-```
-
-Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
-
-No plugin API was removed: the JavaScript API of v9 is the same as v8.
-
-## Install
+## Install the Capacitor In-App Purchases plugin
 
 You can use our AI-Assisted Setup to install the plugin. Add the Capgo skills to your AI tool using the following command:
 
@@ -1866,7 +1865,22 @@ With `autoFinishTransactions: true` (the default), call `restorePurchases()` at 
 
 `Product.subscriptionPeriod` is now optional. Android omits it on prepaid (non-recurring) offers, which have price only. The period is present for infinite recurring phases, or for finite recurring phases on installment offers. Reading `product.subscriptionPeriod.unit` without a check is a TypeScript error. Use optional chaining, for example `product.subscriptionPeriod?.unit`. See [`Product`](#product).
 
-## API
+## Migrating from v8 to v9
+
+v9 of `@capgo/native-purchases` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
+
+```bash
+npm install @capacitor/core@^9.0.0 @capacitor/cli@^9.0.0 @capacitor/ios@^9.0.0 @capacitor/android@^9.0.0 @capgo/native-purchases@^9.0.0
+npx cap sync
+```
+
+Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
+
+No plugin API was removed: the JavaScript API of v9 is the same as v8.
+
+<a id="api"></a>
+
+## Capacitor In-App Purchases plugin API
 
 <docgen-index>
 
@@ -2105,7 +2119,7 @@ Gets the product info for a single product identifier.
 The underlying native billing client does not support concurrent product
 queries, and doing so causes a race condition that may result in errors
 or missing data. To fetch multiple products at once, use `getProducts`
-instead — it accepts an array of identifiers and is race-condition-free.
+instead, since it accepts an array of identifiers and is race-condition-free.
 
 | Param         | Type                                                                                                  | Description                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -2316,7 +2330,7 @@ Use this for consumable products like virtual currency, extra lives, or credits.
 **Important:** In Google Play Billing Library 8.x, consumed purchases can no longer
 be queried via getPurchases(). Once consumed, the purchase is gone.
 
-Android only — iOS does not have a separate consume concept.
+Android only. iOS does not have a separate consume concept.
 On iOS and web, this method rejects with an error.
 
 | Param         | Type                                    | Description               |
@@ -2334,7 +2348,7 @@ On iOS and web, this method rejects with an error.
 getStorefront() => Promise<{ countryCode: string; storefrontId?: string; }>
 ```
 
-Get the user's current App Store / Google Play storefront — the country
+Get the user's current App Store / Google Play storefront: the country
 their store account is registered to.
 
 iOS: reads StoreKit 2 `Storefront.current`. `countryCode` is ISO 3166-1
@@ -2352,7 +2366,7 @@ is a candidate default change for the next Capacitor major, deferred so it
 can be adopted deliberately rather than as a mid-major breaking change.
 
 Resolves a `countryCode` of `""` (it does not reject) when the storefront
-can't be determined on either platform — e.g. apps distributed via iOS
+can't be determined on either platform, e.g. apps distributed via iOS
 alternative distribution, or Google Play billing being unavailable.
 
 Useful for region-dependent logic such as localized offers/pricing and
