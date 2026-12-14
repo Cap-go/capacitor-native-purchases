@@ -1131,7 +1131,9 @@ export interface NativePurchasesPlugin {
    *
    * - **iOS (StoreKit 2)**: When `true`, the plugin finishes transactions automatically for
    *   `transactionUpdated`, `restorePurchases`, and `purchaseProduct` (when
-   *   `autoAcknowledgePurchases` is also true). When `false`, transactions stay unfinished until you call
+   *   `autoAcknowledgePurchases` is also true). For `transactionUpdated`, auto-finish runs only after
+   *   the event is delivered to JavaScript (or retained until the first listener attaches). When
+   *   `false`, transactions stay unfinished until you call
    *   `finishTransaction()` (or `acknowledgePurchase()` with the transaction ID).
    * - **Android**: When `true`, `restorePurchases()` may auto-acknowledge unacknowledged purchases
    *   (recovery flow). When `false`, recovery does not acknowledge; use `acknowledgePurchase()`.
@@ -1664,14 +1666,17 @@ export interface NativePurchasesPlugin {
   /**
    * Listen for purchase transaction updates outside an in-flight `purchaseProduct()` call.
    *
-   * **iOS:** StoreKit Transaction.updates. Fires on app launch for unfinished transactions.
+   * **iOS:** StoreKit Transaction.updates. Fires on app launch for unfinished transactions. Events
+   * emitted before your listener is registered are buffered natively and replayed in order when the
+   * first listener attaches.
    *
    * **Android:** Google Play PurchasesUpdatedListener on a persistent billing connection while this
    * listener is registered, plus queryPurchasesAsync when the first listener is added and when the
    * app returns to the foreground. Pending purchases that complete later are reported here.
    *
-   * When `autoFinishTransactions` is `true` (default), iOS finishes each verified transaction before
-   * emitting; Android attempts to acknowledge each PURCHASED purchase before emitting (pending
+   * When `autoFinishTransactions` is `true` (default), iOS finishes each verified transaction after
+   * the `transactionUpdated` payload reaches JavaScript (including retained replay on the first
+   * listener); Android attempts to acknowledge each PURCHASED purchase before emitting (pending
    * purchases and failed acknowledgements are still emitted without acknowledgement). When `false`,
    * purchased `transactionUpdated` events include `needsFinish: true` when not yet acknowledged; call
    * `finishTransaction()` or `acknowledgePurchase()` after backend validation.

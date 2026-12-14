@@ -689,6 +689,10 @@ public class NativePurchasesPlugin extends Plugin {
         queryUnacknowledgedPurchasesForTransactionUpdated(client, BillingClient.ProductType.SUBS);
     }
 
+    protected void notifyTransactionUpdated(JSObject payload) {
+        notifyListeners(TRANSACTION_UPDATED_EVENT, payload, true);
+    }
+
     private void queryUnacknowledgedPurchasesForTransactionUpdated(BillingClient client, String billingProductType) {
         final String productType = productTypeForBillingQuery(billingProductType);
         QueryPurchasesParams params = QueryPurchasesParams.newBuilder().setProductType(billingProductType).build();
@@ -758,7 +762,7 @@ public class NativePurchasesPlugin extends Plugin {
                         if (!purchase.isAcknowledged()) {
                             payload.put("needsFinish", true);
                         }
-                        notifyListeners(TRANSACTION_UPDATED_EVENT, payload);
+                        notifyTransactionUpdated(payload);
                         return false;
                     }
                     if (trackFinishOnUpdatesClient) {
@@ -778,7 +782,7 @@ public class NativePurchasesPlugin extends Plugin {
                                 maybeFinishDeferredUpdatesClientDisconnect();
                             }
                         }
-                        notifyListeners(TRANSACTION_UPDATED_EVENT, payload);
+                        notifyTransactionUpdated(payload);
                     });
                     return trackFinishOnEphemeralClient;
                 } else if (action == PurchaseAction.ACKNOWLEDGE && !purchase.isAcknowledged()) {
@@ -788,7 +792,7 @@ public class NativePurchasesPlugin extends Plugin {
                 payload.put("needsFinish", true);
             }
         }
-        notifyListeners(TRANSACTION_UPDATED_EVENT, payload);
+        notifyTransactionUpdated(payload);
         return false;
     }
 

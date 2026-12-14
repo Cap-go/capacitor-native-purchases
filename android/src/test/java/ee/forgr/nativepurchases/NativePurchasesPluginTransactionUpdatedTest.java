@@ -94,6 +94,16 @@ public class NativePurchasesPluginTransactionUpdatedTest {
     }
 
     @Test
+    public void notifyTransactionUpdated_usesRetainUntilConsumed() {
+        RetainCapturingPlugin plugin = new RetainCapturingPlugin();
+
+        plugin.notifyTransactionUpdated(new JSObject());
+
+        assertEquals(1, plugin.retainUntilConsumedFlags.size());
+        assertTrue(plugin.retainUntilConsumedFlags.get(0));
+    }
+
+    @Test
     public void handleUpdatesPurchasesUpdated_emitsForEachPurchase() {
         Purchase second = mock(Purchase.class);
         when(second.getPurchaseState()).thenReturn(Purchase.PurchaseState.PENDING);
@@ -108,6 +118,18 @@ public class NativePurchasesPluginTransactionUpdatedTest {
         plugin.handleUpdatesPurchasesUpdated(ok, List.of(purchase, second), client);
 
         assertEquals(2, plugin.transactionUpdatedEvents.size());
+    }
+
+    private static final class RetainCapturingPlugin extends NativePurchasesPlugin {
+
+        final List<Boolean> retainUntilConsumedFlags = new ArrayList<>();
+
+        @Override
+        protected void notifyListeners(String eventName, JSObject data, boolean retainUntilConsumed) {
+            if ("transactionUpdated".equals(eventName)) {
+                retainUntilConsumedFlags.add(retainUntilConsumed);
+            }
+        }
     }
 
     private static final class RecordingNativePurchasesPlugin extends NativePurchasesPlugin {
