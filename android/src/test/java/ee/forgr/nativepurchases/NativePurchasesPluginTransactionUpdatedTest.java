@@ -144,6 +144,15 @@ public class NativePurchasesPluginTransactionUpdatedTest {
 
         @Override
         protected void notifyListeners(String eventName, JSObject data) {
+            recordTransactionUpdatedEvent(eventName, data);
+        }
+
+        @Override
+        protected void notifyListeners(String eventName, JSObject data, boolean retainUntilConsumed) {
+            recordTransactionUpdatedEvent(eventName, data);
+        }
+
+        private void recordTransactionUpdatedEvent(String eventName, JSObject data) {
             if ("transactionUpdated".equals(eventName)) {
                 transactionUpdatedEvents.add(data);
             }

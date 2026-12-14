@@ -1132,7 +1132,8 @@ export interface NativePurchasesPlugin {
    * - **iOS (StoreKit 2)**: When `true`, the plugin finishes transactions automatically for
    *   `transactionUpdated`, `restorePurchases`, and `purchaseProduct` (when
    *   `autoAcknowledgePurchases` is also true). For `transactionUpdated`, auto-finish runs only after
-   *   the event is delivered to JavaScript (or retained until the first listener attaches). When
+   *   the payload is submitted to the JavaScript bridge (or retained until the first listener
+   *   attaches). When
    *   `false`, transactions stay unfinished until you call
    *   `finishTransaction()` (or `acknowledgePurchase()` with the transaction ID).
    * - **Android**: When `true`, `restorePurchases()` may auto-acknowledge unacknowledged purchases
@@ -1675,8 +1676,8 @@ export interface NativePurchasesPlugin {
    * app returns to the foreground. Pending purchases that complete later are reported here.
    *
    * When `autoFinishTransactions` is `true` (default), iOS finishes each verified transaction after
-   * the `transactionUpdated` payload reaches JavaScript (including retained replay on the first
-   * listener); Android attempts to acknowledge each PURCHASED purchase before emitting (pending
+   * the `transactionUpdated` payload is submitted to the JavaScript bridge (including retained replay
+   * on the first listener); Android attempts to acknowledge each PURCHASED purchase before emitting (pending
    * purchases and failed acknowledgements are still emitted without acknowledgement). When `false`,
    * purchased `transactionUpdated` events include `needsFinish: true` when not yet acknowledged; call
    * `finishTransaction()` or `acknowledgePurchase()` after backend validation.

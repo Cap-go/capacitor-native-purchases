@@ -10,7 +10,9 @@ extension NativePurchasesPlugin {
             eventName == Self.transactionUpdatedEventName && !hasListeners(Self.transactionUpdatedEventName)
         super.addListener(call)
         if firstTransactionUpdatedListener {
-            finishPendingAutoFinishTransactionsAfterDelivery()
+            Task { @MainActor in
+                finishPendingAutoFinishTransactionsAfterDelivery()
+            }
         }
     }
 
