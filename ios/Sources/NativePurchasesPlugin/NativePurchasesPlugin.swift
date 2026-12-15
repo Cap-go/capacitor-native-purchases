@@ -30,6 +30,10 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
     private let pluginVersion: String = "9.0.1"
     var autoFinishTransactions: Bool = true
     private var transactionUpdatesTask: Task<Void, Never>?
+    @MainActor var pendingTransactionUpdates = [PendingTransactionUpdate]()
+    /// Serializes listener registration, both listener-removal entrypoints and the listener-check-through-notification
+    /// block of the transactionUpdated flush. Capacitor runs removeListener/removeAllListeners on its background bridge queue.
+    let listenerStateLock = NSRecursiveLock()
 
     @objc func getPluginVersion(_ call: CAPPluginCall) {
         call.resolve(["version": self.pluginVersion])
@@ -64,14 +68,13 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                         jwsRepresentation: result.jwsRepresentation,
                         alwaysIncludeWillCancel: true
                     )
-                    if shouldFinish {
-                        await transaction.finish()
-                        try? await Task.sleep(nanoseconds: 500_000_000)
-                    } else {
+                    if !shouldFinish {
                         payload["needsFinish"] = true
                     }
                     await MainActor.run {
-                        self?.notifyListeners("transactionUpdated", data: payload)
+                        guard let self else { return }
+                        let finish = shouldFinish ? self.transactionFinisher(for: transaction) : nil
+                        self.deliverTransactionUpdated(payload: payload, finish: finish)
                     }
                 case .unverified(let transaction, let error):
                     await MainActor.run {

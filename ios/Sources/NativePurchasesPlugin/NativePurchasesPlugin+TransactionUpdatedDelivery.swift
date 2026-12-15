@@ -1,0 +1,82 @@
+import Capacitor
+import StoreKit
+
+struct PendingTransactionUpdate {
+    let payload: [String: Any]
+    /// Runs only after the payload was handed to a registered JS listener. nil when nothing must be finished.
+    let finish: (@MainActor () async -> Void)?
+}
+
+extension NativePurchasesPlugin {
+    static let transactionUpdatedEventName = "transactionUpdated"
+
+    @objc public override func addListener(_ call: CAPPluginCall) {
+        let eventName = call.getString("eventName") ?? ""
+        listenerStateLock.withLock {
+            super.addListener(call)
+        }
+        guard eventName == Self.transactionUpdatedEventName else { return }
+        Task { @MainActor in
+            flushPendingTransactionUpdates()
+        }
+    }
+
+    /// Capacitor executes listener removal on its background bridge queue. Taking the same lock as the flush means a
+    /// removal lands either before the listener check (the update stays parked and unfinished) or after the payload
+    /// reached the listener, never between the check and the notification.
+    @objc public override func removeListener(_ call: CAPPluginCall) {
+        listenerStateLock.withLock {
+            super.removeListener(call)
+        }
+    }
+
+    @objc public override func removeAllListeners(_ call: CAPPluginCall) {
+        listenerStateLock.withLock {
+            super.removeAllListeners(call)
+        }
+    }
+
+    /// Queues the update and delivers it when a listener exists.
+    /// The retain decision and the listener check both run on the main actor, so an update is either handed to a
+    /// registered listener or kept in `pendingTransactionUpdates` (never in Capacitor's own retained bucket while no
+    /// listener is attached). `addListener` hops back to the main actor to flush after the listener is registered.
+    @MainActor
+    func deliverTransactionUpdated(payload: [String: Any], finish: (@MainActor () async -> Void)? = nil) {
+        pendingTransactionUpdates.append(PendingTransactionUpdate(payload: payload, finish: finish))
+        flushPendingTransactionUpdates()
+    }
+
+    /// Emits every queued update in order, then finishes exactly the transactions that were emitted.
+    /// Updates stay queued (and their transactions unfinished, so StoreKit can redeliver them) while no listener exists.
+    @MainActor
+    func flushPendingTransactionUpdates() {
+        let batch: [PendingTransactionUpdate] = listenerStateLock.withLock {
+            guard hasListeners(Self.transactionUpdatedEventName), !pendingTransactionUpdates.isEmpty else { return [] }
+            let batch = pendingTransactionUpdates
+            pendingTransactionUpdates = []
+            for update in batch {
+                notifyListeners(Self.transactionUpdatedEventName, data: update.payload, retainUntilConsumed: true)
+            }
+            return batch
+        }
+        let finishers = batch.compactMap { $0.finish }
+        guard !finishers.isEmpty else { return }
+        Task { @MainActor in
+            for finish in finishers {
+                await finish()
+            }
+        }
+    }
+
+    @MainActor
+    func transactionFinisher(for transaction: Transaction) -> @MainActor () async -> Void {
+        { [weak self] in
+            await self?.finishStoreKitTransactionAfterTransactionUpdatedDelivery(transaction)
+        }
+    }
+
+    func finishStoreKitTransactionAfterTransactionUpdatedDelivery(_ transaction: Transaction) async {
+        await transaction.finish()
+        try? await Task.sleep(nanoseconds: 500_000_000)
+    }
+}

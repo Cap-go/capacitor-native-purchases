@@ -1,6 +1,7 @@
 package ee.forgr.nativepurchases;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -16,8 +17,11 @@ import com.android.billingclient.api.BillingClient;
 import com.android.billingclient.api.BillingResult;
 import com.android.billingclient.api.Purchase;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PluginCall;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.After;
 import org.junit.Before;
@@ -94,6 +98,38 @@ public class NativePurchasesPluginTransactionUpdatedTest {
     }
 
     @Test
+    public void notifyTransactionUpdated_usesRetainUntilConsumed() {
+        RetainCapturingPlugin plugin = new RetainCapturingPlugin();
+
+        plugin.notifyTransactionUpdated(new JSObject());
+
+        assertEquals(1, plugin.retainUntilConsumedFlags.size());
+        assertTrue(plugin.retainUntilConsumedFlags.get(0));
+    }
+
+    @Test(timeout = 10_000)
+    public void addListener_waitsForInFlightTransactionUpdatedNotification() throws Exception {
+        BlockingPlugin blockingPlugin = new BlockingPlugin();
+        PluginCall call = mock(PluginCall.class);
+        when(call.getString("eventName")).thenReturn("someOtherEvent");
+
+        Thread emitter = new Thread(() -> blockingPlugin.notifyTransactionUpdated(new JSObject()));
+        emitter.start();
+        assertTrue(blockingPlugin.insideNotify.await(5, TimeUnit.SECONDS));
+
+        Thread attacher = new Thread(() -> blockingPlugin.addListener(call));
+        attacher.start();
+        attacher.join(300);
+        assertTrue("addListener must wait while a notification is being stored", attacher.isAlive());
+
+        blockingPlugin.releaseNotify.countDown();
+        emitter.join(5_000);
+        attacher.join(5_000);
+        assertFalse(attacher.isAlive());
+        assertFalse(emitter.isAlive());
+    }
+
+    @Test
     public void handleUpdatesPurchasesUpdated_emitsForEachPurchase() {
         Purchase second = mock(Purchase.class);
         when(second.getPurchaseState()).thenReturn(Purchase.PurchaseState.PENDING);
@@ -110,6 +146,34 @@ public class NativePurchasesPluginTransactionUpdatedTest {
         assertEquals(2, plugin.transactionUpdatedEvents.size());
     }
 
+    private static final class BlockingPlugin extends NativePurchasesPlugin {
+
+        final CountDownLatch insideNotify = new CountDownLatch(1);
+        final CountDownLatch releaseNotify = new CountDownLatch(1);
+
+        @Override
+        protected void notifyListeners(String eventName, JSObject data, boolean retainUntilConsumed) {
+            insideNotify.countDown();
+            try {
+                releaseNotify.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private static final class RetainCapturingPlugin extends NativePurchasesPlugin {
+
+        final List<Boolean> retainUntilConsumedFlags = new ArrayList<>();
+
+        @Override
+        protected void notifyListeners(String eventName, JSObject data, boolean retainUntilConsumed) {
+            if ("transactionUpdated".equals(eventName)) {
+                retainUntilConsumedFlags.add(retainUntilConsumed);
+            }
+        }
+    }
+
     private static final class RecordingNativePurchasesPlugin extends NativePurchasesPlugin {
 
         final List<JSObject> transactionUpdatedEvents = new ArrayList<>();
@@ -122,6 +186,15 @@ public class NativePurchasesPluginTransactionUpdatedTest {
 
         @Override
         protected void notifyListeners(String eventName, JSObject data) {
+            recordTransactionUpdatedEvent(eventName, data);
+        }
+
+        @Override
+        protected void notifyListeners(String eventName, JSObject data, boolean retainUntilConsumed) {
+            recordTransactionUpdatedEvent(eventName, data);
+        }
+
+        private void recordTransactionUpdatedEvent(String eventName, JSObject data) {
             if ("transactionUpdated".equals(eventName)) {
                 transactionUpdatedEvents.add(data);
             }
