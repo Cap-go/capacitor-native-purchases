@@ -48,6 +48,13 @@ extension NativePurchasesPlugin {
         }
     }
 
+    @MainActor
+    func transactionFinisher(for transaction: Transaction) -> @MainActor () async -> Void {
+        { [weak self] in
+            await self?.finishStoreKitTransactionAfterTransactionUpdatedDelivery(transaction)
+        }
+    }
+
     func finishStoreKitTransactionAfterTransactionUpdatedDelivery(_ transaction: Transaction) async {
         await transaction.finish()
         try? await Task.sleep(nanoseconds: 500_000_000)

@@ -70,11 +70,7 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                     }
                     await MainActor.run {
                         guard let self else { return }
-                        let finish: (@MainActor () async -> Void)? = shouldFinish
-                            ? { [weak self] in
-                                await self?.finishStoreKitTransactionAfterTransactionUpdatedDelivery(transaction)
-                            }
-                            : nil
+                        let finish = shouldFinish ? self.transactionFinisher(for: transaction) : nil
                         self.deliverTransactionUpdated(payload: payload, finish: finish)
                     }
                 case .unverified(let transaction, let error):
