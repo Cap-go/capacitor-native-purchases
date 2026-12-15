@@ -178,4 +178,63 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
         XCTAssertEqual(plugin.pendingTransactionUpdates.count, 1)
         XCTAssertTrue(finishes.finished.isEmpty)
     }
+
+    func testRemoveAllListeners_waitsForTheFlushLockAndRemovesAfterwards() async throws {
+        let plugin = NativePurchasesPlugin()
+        let (listener, _) = try makeListenerCall()
+        plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: listener)
+        let removeCall = try XCTUnwrap(CAPPluginCall(
+            callbackId: UUID().uuidString,
+            methodName: "removeAllListeners",
+            options: [:],
+            success: { _, _ in },
+            error: { _ in }
+        ))
+        let removed = DispatchSemaphore(value: 0)
+
+        plugin.listenerStateLock.lock()
+        DispatchQueue.global().async {
+            plugin.removeAllListeners(removeCall)
+            removed.signal()
+        }
+        let blockedWhileLocked = removed.wait(timeout: .now() + 0.3) == .timedOut
+        XCTAssertTrue(blockedWhileLocked, "removeAllListeners must wait for an in-progress check-through-notify block")
+        XCTAssertTrue(plugin.hasListeners(NativePurchasesPlugin.transactionUpdatedEventName))
+        plugin.listenerStateLock.unlock()
+
+        XCTAssertEqual(removed.wait(timeout: .now() + 5), .success)
+        XCTAssertFalse(plugin.hasListeners(NativePurchasesPlugin.transactionUpdatedEventName))
+    }
+
+    func testRemoveAllListenersRacingTheFlush_neverFinishesAnUndeliveredUpdate() async throws {
+        for iteration in 0..<200 {
+            let plugin = NativePurchasesPlugin()
+            let finishes = FinishRecorder()
+            let (listener, recorder) = try makeListenerCall()
+            plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: listener)
+            let removeCall = try XCTUnwrap(CAPPluginCall(
+                callbackId: UUID().uuidString,
+                methodName: "removeAllListeners",
+                options: [:],
+                success: { _, _ in },
+                error: { _ in }
+            ))
+            let removed = expectation(description: "removed \(iteration)")
+            DispatchQueue.global().async {
+                plugin.removeAllListeners(removeCall)
+                removed.fulfill()
+            }
+
+            plugin.deliverTransactionUpdated(payload: ["productIdentifier": "race"], finish: finisher("race", recorder: finishes))
+            await fulfillment(of: [removed], timeout: 5)
+            for _ in 0..<5 { await Task.yield() }
+            try await Task.sleep(nanoseconds: 1_000_000)
+
+            let delivered = recorder.received.count
+            XCTAssertEqual(finishes.finished.count, delivered, "iteration \(iteration): finished must equal delivered")
+            XCTAssertEqual(delivered + plugin.pendingTransactionUpdates.count, 1, "iteration \(iteration): update lost")
+            let retained = plugin.retainedEventArguments?.object(forKey: NativePurchasesPlugin.transactionUpdatedEventName) as? NSArray
+            XCTAssertTrue((retained?.count ?? 0) == 0, "iteration \(iteration): payload retained in Capacitor's bucket")
+        }
+    }
 }

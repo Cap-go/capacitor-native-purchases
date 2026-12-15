@@ -31,6 +31,9 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
     var autoFinishTransactions: Bool = true
     private var transactionUpdatesTask: Task<Void, Never>?
     @MainActor var pendingTransactionUpdates = [PendingTransactionUpdate]()
+    /// Serializes listener registration, both listener-removal entrypoints and the listener-check-through-notification
+    /// block of the transactionUpdated flush. Capacitor runs removeListener/removeAllListeners on its background bridge queue.
+    let listenerStateLock = NSRecursiveLock()
 
     @objc func getPluginVersion(_ call: CAPPluginCall) {
         call.resolve(["version": self.pluginVersion])

@@ -12,10 +12,27 @@ extension NativePurchasesPlugin {
 
     @objc public override func addListener(_ call: CAPPluginCall) {
         let eventName = call.getString("eventName") ?? ""
-        super.addListener(call)
+        listenerStateLock.withLock {
+            super.addListener(call)
+        }
         guard eventName == Self.transactionUpdatedEventName else { return }
         Task { @MainActor in
             flushPendingTransactionUpdates()
+        }
+    }
+
+    /// Capacitor executes listener removal on its background bridge queue. Taking the same lock as the flush means a
+    /// removal lands either before the listener check (the update stays parked and unfinished) or after the payload
+    /// reached the listener, never between the check and the notification.
+    @objc public override func removeListener(_ call: CAPPluginCall) {
+        listenerStateLock.withLock {
+            super.removeListener(call)
+        }
+    }
+
+    @objc public override func removeAllListeners(_ call: CAPPluginCall) {
+        listenerStateLock.withLock {
+            super.removeAllListeners(call)
         }
     }
 
@@ -33,11 +50,14 @@ extension NativePurchasesPlugin {
     /// Updates stay queued (and their transactions unfinished, so StoreKit can redeliver them) while no listener exists.
     @MainActor
     func flushPendingTransactionUpdates() {
-        guard hasListeners(Self.transactionUpdatedEventName), !pendingTransactionUpdates.isEmpty else { return }
-        let batch = pendingTransactionUpdates
-        pendingTransactionUpdates = []
-        for update in batch {
-            notifyListeners(Self.transactionUpdatedEventName, data: update.payload, retainUntilConsumed: true)
+        let batch: [PendingTransactionUpdate] = listenerStateLock.withLock {
+            guard hasListeners(Self.transactionUpdatedEventName), !pendingTransactionUpdates.isEmpty else { return [] }
+            let batch = pendingTransactionUpdates
+            pendingTransactionUpdates = []
+            for update in batch {
+                notifyListeners(Self.transactionUpdatedEventName, data: update.payload, retainUntilConsumed: true)
+            }
+            return batch
         }
         let finishers = batch.compactMap { $0.finish }
         guard !finishers.isEmpty else { return }
