@@ -1878,6 +1878,16 @@ Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compil
 
 No plugin API was removed: the JavaScript API of v9 is the same as v8.
 
+<!-- capgo-related-plugins:start -->
+## Related Capgo Plugins
+
+### Related & complementary Capgo plugins
+
+- [`@capgo/capacitor-stripe-pay`](https://github.com/Cap-go/capacitor-stripe-pay) ([docs](https://capgo.app/docs/plugins/stripe-pay/)) — Apple StoreKit & Google Play Billing in-app purchases and subscriptions. Required for digital goods/subscriptions sold inside iOS & Android apps (whereas `capacitor-stripe-pay` and `capacitor-pay` are for physical goods & external services).
+- [`@capgo/capacitor-pay`](https://github.com/Cap-go/capacitor-pay) ([docs](https://capgo.app/docs/plugins/pay/)) — Use `capacitor-pay` (Apple Pay / Google Pay) for physical goods & external services, and `capacitor-native-purchases` (StoreKit / Play Billing) for in-app digital goods & subscriptions.
+
+<!-- capgo-related-plugins:end -->
+
 <a id="api"></a>
 
 ## Capacitor In-App Purchases plugin API
