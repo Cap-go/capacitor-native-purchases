@@ -30,7 +30,7 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
     private let pluginVersion: String = "9.0.1"
     var autoFinishTransactions: Bool = true
     private var transactionUpdatesTask: Task<Void, Never>?
-    @MainActor var pendingAutoFinishTransactions = [UInt64: Transaction]()
+    @MainActor var pendingTransactionUpdates = [PendingTransactionUpdate]()
 
     @objc func getPluginVersion(_ call: CAPPluginCall) {
         call.resolve(["version": self.pluginVersion])
@@ -70,13 +70,12 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                     }
                     await MainActor.run {
                         guard let self else { return }
-                        let hadListeners = self.hasListeners(Self.transactionUpdatedEventName)
-                        self.deliverTransactionUpdated(payload: payload)
-                        self.scheduleAutoFinishForTransactionUpdated(
-                            transaction: transaction,
-                            shouldFinish: shouldFinish,
-                            hadListenersBeforeDelivery: hadListeners
-                        )
+                        let finish: (@MainActor () async -> Void)? = shouldFinish
+                            ? { [weak self] in
+                                await self?.finishStoreKitTransactionAfterTransactionUpdatedDelivery(transaction)
+                            }
+                            : nil
+                        self.deliverTransactionUpdated(payload: payload, finish: finish)
                     }
                 case .unverified(let transaction, let error):
                     await MainActor.run {

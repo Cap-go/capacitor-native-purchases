@@ -12,6 +12,14 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
         }
     }
 
+    private final class FinishRecorder {
+        private(set) var finished: [String] = []
+
+        func record(_ name: String) {
+            finished.append(name)
+        }
+    }
+
     private func makeListenerCall() -> (CAPPluginCall, CallRecorder) {
         let recorder = CallRecorder()
         let call = CAPPluginCall(
@@ -26,34 +34,111 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
         return (call, recorder)
     }
 
-    func testDeliverTransactionUpdated_retainsUntilFirstListener() {
-        let plugin = NativePurchasesPlugin()
-        plugin.deliverTransactionUpdated(payload: ["productIdentifier": "consumable.test"])
-        XCTAssertFalse(plugin.hasListeners(NativePurchasesPlugin.transactionUpdatedEventName))
-
-        let (call, recorder) = makeListenerCall()
-        plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
-
-        XCTAssertEqual(recorder.received.count, 1)
-        XCTAssertEqual(recorder.received.first?["productIdentifier"] as? String, "consumable.test")
+    private func finisher(
+        _ name: String,
+        recorder: FinishRecorder,
+        fulfilling expectation: XCTestExpectation? = nil
+    ) -> @MainActor () async -> Void {
+        {
+            recorder.record(name)
+            expectation?.fulfill()
+        }
     }
 
-    func testDeliverTransactionUpdated_replaysRetainedEventsInOrder() {
+    func testDeliverTransactionUpdated_parksUpdateAndKeepsTransactionUnfinishedWithoutListener() async {
         let plugin = NativePurchasesPlugin()
-        plugin.deliverTransactionUpdated(payload: ["productIdentifier": "first"])
-        plugin.deliverTransactionUpdated(payload: ["productIdentifier": "second"])
+        let finishes = FinishRecorder()
+        plugin.deliverTransactionUpdated(payload: ["productIdentifier": "parked"], finish: finisher("parked", recorder: finishes))
+        await Task.yield()
+
+        XCTAssertFalse(plugin.hasListeners(NativePurchasesPlugin.transactionUpdatedEventName))
+        XCTAssertEqual(plugin.pendingTransactionUpdates.count, 1)
+        XCTAssertTrue(finishes.finished.isEmpty)
+    }
+
+    func testFlush_deliversParkedUpdatesInOrderThenFinishesOnlyThose() async {
+        let plugin = NativePurchasesPlugin()
+        let finishes = FinishRecorder()
+        let finishedBoth = expectation(description: "both finished")
+        finishedBoth.expectedFulfillmentCount = 2
+        plugin.deliverTransactionUpdated(
+            payload: ["productIdentifier": "first"],
+            finish: finisher("first", recorder: finishes, fulfilling: finishedBoth)
+        )
+        plugin.deliverTransactionUpdated(
+            payload: ["productIdentifier": "second"],
+            finish: finisher("second", recorder: finishes, fulfilling: finishedBoth)
+        )
 
         let (call, recorder) = makeListenerCall()
         plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+        XCTAssertTrue(recorder.received.isEmpty, "payloads must not be emitted before the flush")
+        XCTAssertTrue(finishes.finished.isEmpty)
+
+        plugin.flushPendingTransactionUpdates()
 
         XCTAssertEqual(recorder.received.count, 2)
         XCTAssertEqual(recorder.received[0]["productIdentifier"] as? String, "first")
         XCTAssertEqual(recorder.received[1]["productIdentifier"] as? String, "second")
+        XCTAssertTrue(plugin.pendingTransactionUpdates.isEmpty)
+        await fulfillment(of: [finishedBoth], timeout: 5)
+        XCTAssertEqual(finishes.finished, ["first", "second"])
     }
 
-    func testAddListener_replaysRetainedTransactionUpdatedOnce() {
+    func testFlush_doesNotFinishTransactionParkedAfterListenerWasRemoved() async {
         let plugin = NativePurchasesPlugin()
-        plugin.deliverTransactionUpdated(payload: ["productIdentifier": "late.listener"])
+        let finishes = FinishRecorder()
+        let (call, recorder) = makeListenerCall()
+        plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+        plugin.removeEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+
+        plugin.deliverTransactionUpdated(payload: ["productIdentifier": "in-flight"], finish: finisher("in-flight", recorder: finishes))
+        plugin.flushPendingTransactionUpdates()
+        await Task.yield()
+
+        XCTAssertTrue(recorder.received.isEmpty)
+        XCTAssertEqual(plugin.pendingTransactionUpdates.count, 1)
+        XCTAssertTrue(finishes.finished.isEmpty, "a payload nobody consumed must stay unfinished so StoreKit can redeliver it")
+    }
+
+    func testDeliverTransactionUpdated_withListenerEmitsThenFinishes() async {
+        let plugin = NativePurchasesPlugin()
+        let finishes = FinishRecorder()
+        let finished = expectation(description: "finished")
+        let (call, recorder) = makeListenerCall()
+        plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+
+        plugin.deliverTransactionUpdated(
+            payload: ["productIdentifier": "live"],
+            finish: finisher("live", recorder: finishes, fulfilling: finished)
+        )
+
+        XCTAssertEqual(recorder.received.count, 1)
+        XCTAssertEqual(recorder.received.first?["productIdentifier"] as? String, "live")
+        await fulfillment(of: [finished], timeout: 5)
+        XCTAssertEqual(finishes.finished, ["live"])
+    }
+
+    func testDeliverTransactionUpdated_withoutFinishEmitsAndLeavesNothingPending() {
+        let plugin = NativePurchasesPlugin()
+        let (call, recorder) = makeListenerCall()
+        plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+
+        plugin.deliverTransactionUpdated(payload: ["productIdentifier": "manual", "needsFinish": true])
+
+        XCTAssertEqual(recorder.received.count, 1)
+        XCTAssertEqual(recorder.received.first?["needsFinish"] as? Bool, true)
+        XCTAssertTrue(plugin.pendingTransactionUpdates.isEmpty)
+    }
+
+    func testAddListener_flushesParkedUpdateAndFinishesAfterDelivery() async {
+        let plugin = NativePurchasesPlugin()
+        let finishes = FinishRecorder()
+        let finished = expectation(description: "finished")
+        plugin.deliverTransactionUpdated(
+            payload: ["productIdentifier": "late.listener"],
+            finish: finisher("late.listener", recorder: finishes, fulfilling: finished)
+        )
 
         let recorder = CallRecorder()
         let addCall = CAPPluginCall(
@@ -67,7 +152,30 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
         )
         plugin.addListener(addCall)
 
+        await fulfillment(of: [finished], timeout: 5)
         XCTAssertEqual(recorder.received.count, 1)
         XCTAssertEqual(recorder.received.first?["productIdentifier"] as? String, "late.listener")
+        XCTAssertEqual(finishes.finished, ["late.listener"])
+        XCTAssertTrue(plugin.pendingTransactionUpdates.isEmpty)
+    }
+
+    func testAddListener_forOtherEventsDoesNotFlushTransactionUpdated() async {
+        let plugin = NativePurchasesPlugin()
+        let finishes = FinishRecorder()
+        plugin.deliverTransactionUpdated(payload: ["productIdentifier": "keep"], finish: finisher("keep", recorder: finishes))
+
+        let addCall = CAPPluginCall(
+            callbackId: "other-callback",
+            methodName: "addListener",
+            options: ["eventName": "transactionVerificationFailed"],
+            success: { _, _ in },
+            error: { _ in }
+        )
+        plugin.addListener(addCall)
+        await Task.yield()
+        await Task.yield()
+
+        XCTAssertEqual(plugin.pendingTransactionUpdates.count, 1)
+        XCTAssertTrue(finishes.finished.isEmpty)
     }
 }
