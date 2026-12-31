@@ -1282,6 +1282,14 @@ export interface NativePurchasesPlugin {
    * option does the first offer in the list get used. So pass the token
    * whenever a specific one-time offer matters.
    *
+   * **Introductory offer eligibility (iOS only):** pass `introductoryOfferEligibilityJWS`, a compact JWS your
+   * server signs with the App Store Server Library (`IntroductoryOfferEligibilitySignatureCreator`) for this
+   * product and the customer's `appTransactionId`, to decide whether the introductory offer (for example a free
+   * trial) applies. Read `appTransactionId` from the payload of `getAppTransaction()`'s `jwsRepresentation`
+   * (iOS 16+), or natively from the `appTransactionID` property of a StoreKit 2 transaction (iOS 15+). Omit it to let the App Store
+   * decide eligibility as before. It needs a native build made with Xcode 16.3+ (Swift 6.1); older builds and
+   * Android ignore it.
+   *
    * @param options - The product to purchase
    * @param options.productIdentifier - The product identifier of the product you want to purchase.
    * @param options.productType - Only Android, the type of product, can be inapp or subs. Will use inapp by default.
@@ -1295,6 +1303,17 @@ export interface NativePurchasesPlugin {
    *                                  - Android: Can be any obfuscated string (max 64 chars), maps to ObfuscatedAccountId
    *                                  SECURITY: DO NOT use PII like emails in cleartext - use UUID or hashed value.
    *                                  RECOMMENDED: Use UUID v5 with deterministic generation for cross-platform compatibility.
+   * @param options.introductoryOfferEligibilityJWS - Only iOS, a compact JWS signed by your server that tells the App Store whether
+   *                                                  this customer is eligible for the product's introductory offer
+   *                                                  (`Product.PurchaseOption.introductoryOfferEligibility(compactJWS:)`). Create it with the
+   *                                                  App Store Server Library (`IntroductoryOfferEligibilitySignatureCreator`) on your server for this
+   *                                                  product and the customer's `appTransactionId`. The plugin does not return `appTransactionId` as a
+   *                                                  field: read the `appTransactionId` claim from the payload of `getAppTransaction()`'s
+   *                                                  `jwsRepresentation` (iOS 16+), or natively from StoreKit's `AppTransaction.appTransactionID`
+   *                                                  (iOS 16+) or `Transaction.appTransactionID` (iOS 15+), both back-deployed by Apple.
+   *                                                  Omit it to let the App Store decide eligibility as before.
+   *                                                  Requires a native build made with Xcode 16.3+ (Swift 6.1, iOS 18.4 SDK); older builds ignore it.
+   *                                                  The purchase option itself is back-deployed to iOS 15.
    * @param options.isConsumable - Only Android, when true the purchase token is consumed after granting entitlement (for consumable in-app items). Defaults to false.
    * @param options.autoAcknowledgePurchases - When false, this purchase is not auto-finished/acknowledged when
    *                                           `autoFinishTransactions` is also true. Does not disable auto-finishing on
@@ -1323,6 +1342,7 @@ export interface NativePurchasesPlugin {
     quantity?: number;
     billingPlanType?: 'monthly' | 'upFront';
     appAccountToken?: string;
+    introductoryOfferEligibilityJWS?: string;
     isConsumable?: boolean;
     autoAcknowledgePurchases?: boolean;
     oldPurchaseToken?: string;

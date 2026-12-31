@@ -2018,7 +2018,7 @@ to determine if they should be grandfathered into free features.
 ### purchaseProduct(...)
 
 ```typescript
-purchaseProduct(options: { productIdentifier: string; planIdentifier?: string; offerToken?: string; productType?: PURCHASE_TYPE; quantity?: number; billingPlanType?: 'monthly' | 'upFront'; appAccountToken?: string; isConsumable?: boolean; autoAcknowledgePurchases?: boolean; oldPurchaseToken?: string; oldProductIdentifier?: string; replacementMode?: SubscriptionReplacementMode; }) => Promise<Transaction>
+purchaseProduct(options: { productIdentifier: string; planIdentifier?: string; offerToken?: string; productType?: PURCHASE_TYPE; quantity?: number; billingPlanType?: 'monthly' | 'upFront'; appAccountToken?: string; introductoryOfferEligibilityJWS?: string; isConsumable?: boolean; autoAcknowledgePurchases?: boolean; oldPurchaseToken?: string; oldProductIdentifier?: string; replacementMode?: SubscriptionReplacementMode; }) => Promise<Transaction>
 ```
 
 Started purchase process for the given product.
@@ -2058,9 +2058,17 @@ purchase option is marked backward-compatible, which is the first
 option does the first offer in the list get used. So pass the token
 whenever a specific one-time offer matters.
 
-| Param         | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Description               |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| **`options`** | <code>{ productIdentifier: string; planIdentifier?: string; offerToken?: string; productType?: <a href="#purchase_type">PURCHASE_TYPE</a>; quantity?: number; billingPlanType?: 'upFront' \| 'monthly'; appAccountToken?: string; isConsumable?: boolean; autoAcknowledgePurchases?: boolean; oldPurchaseToken?: string; oldProductIdentifier?: string; replacementMode?: <a href="#subscriptionreplacementmode">SubscriptionReplacementMode</a>; }</code> | - The product to purchase |
+**Introductory offer eligibility (iOS only):** pass `introductoryOfferEligibilityJWS`, a compact JWS your
+server signs with the App Store Server Library (`IntroductoryOfferEligibilitySignatureCreator`) for this
+product and the customer's `appTransactionId`, to decide whether the introductory offer (for example a free
+trial) applies. Read `appTransactionId` from the payload of `getAppTransaction()`'s `jwsRepresentation`
+(iOS 16+), or natively from the `appTransactionID` property of a StoreKit 2 transaction (iOS 15+). Omit it to let the App Store
+decide eligibility as before. It needs a native build made with Xcode 16.3+ (Swift 6.1); older builds and
+Android ignore it.
+
+| Param         | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Description               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| **`options`** | <code>{ productIdentifier: string; planIdentifier?: string; offerToken?: string; productType?: <a href="#purchase_type">PURCHASE_TYPE</a>; quantity?: number; billingPlanType?: 'upFront' \| 'monthly'; appAccountToken?: string; introductoryOfferEligibilityJWS?: string; isConsumable?: boolean; autoAcknowledgePurchases?: boolean; oldPurchaseToken?: string; oldProductIdentifier?: string; replacementMode?: <a href="#subscriptionreplacementmode">SubscriptionReplacementMode</a>; }</code> | - The product to purchase |
 
 **Returns:** <code>Promise&lt;<a href="#transaction">Transaction</a>&gt;</code>
 
