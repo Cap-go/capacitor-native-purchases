@@ -1286,7 +1286,7 @@ export interface NativePurchasesPlugin {
    * server signs with the App Store Server Library (`IntroductoryOfferEligibilitySignatureCreator`) for this
    * product and the customer's `appTransactionId`, to decide whether the introductory offer (for example a free
    * trial) applies. Read `appTransactionId` from the payload of `getAppTransaction()`'s `jwsRepresentation`
-   * (iOS 16+), or natively from StoreKit's `Transaction.appTransactionID` (iOS 15+). Omit it to let the App Store
+   * (iOS 16+), or natively from the `appTransactionID` property of a StoreKit 2 transaction (iOS 15+). Omit it to let the App Store
    * decide eligibility as before. It needs a native build made with Xcode 16.3+ (Swift 6.1); older builds and
    * Android ignore it.
    *
