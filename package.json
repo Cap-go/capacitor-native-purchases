@@ -1,6 +1,6 @@
 {
   "name": "@capgo/native-purchases",
-  "version": "8.11.2",
+  "version": "9.0.2",
   "description": "In-app Subscriptions Made Easy",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -13,7 +13,8 @@
     "ios/Sources",
     "ios/Tests",
     "Package.swift",
-    "CapgoNativePurchases.podspec"
+    "CapgoNativePurchases.podspec",
+    "android/proguard-rules.pro"
   ],
   "author": "Martin Donadieu <martin@capgo.app>",
   "license": "MPL-2.0",
@@ -57,11 +58,11 @@
     "test:changelog": "node --test scripts/changelog-release-tags.test.mjs"
   },
   "devDependencies": {
-    "@capacitor/android": "^8.0.0",
-    "@capacitor/cli": "^8.0.0",
-    "@capacitor/core": "^8.0.0",
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
     "@capacitor/docgen": "^0.3.1",
-    "@capacitor/ios": "^8.0.0",
+    "@capacitor/ios": "^9.0.0",
     "@ionic/eslint-config": "^0.5.0",
     "@ionic/prettier-config": "^4.0.0",
     "@ionic/swiftlint-config": "^2.0.0",
@@ -74,12 +75,12 @@
     "prettier-plugin-java": "^2.7.7",
     "prettier-pretty-check": "^0.2.0",
     "rimraf": "^6.1.0",
-    "rollup": "^4.53.2",
+    "rollup": "^5.0.0",
     "swiftlint": "^2.0.0",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@capacitor/core": ">=8.0.0"
+    "@capacitor/core": "^9.0.0"
   },
   "prettier": "@ionic/prettier-config",
   "swiftlint": "@ionic/swiftlint-config",

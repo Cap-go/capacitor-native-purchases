@@ -24,8 +24,14 @@ export class ChangelogAiRequestError extends Error {
   }
 }
 
-const DEFAULT_MODEL = '@cf/zai-org/glm-4.7-flash';
-const FALLBACK_MODELS = ['@cf/moonshotai/kimi-k2.6', '@cf/google/gemma-4-26b-a4b-it'];
+const DEFAULT_MODEL = '@cf/qwen/qwen3.8-27b';
+const FALLBACK_MODELS = [
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+  '@cf/zai-org/glm-4.7-flash',
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+];
+const THINKING_MODEL_PREFIXES = ['@cf/deepseek-ai/deepseek-v4', '@cf/google/gemma-4', '@cf/qwen/qwen3', '@cf/zai-org/glm-'];
 
 function parseArgs(argv) {
   const args = { fromTag: process.env.FROM_TAG, toTag: process.env.TO_TAG };
@@ -116,6 +122,10 @@ async function generateChangelog(prompt, model) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
+      ...(THINKING_MODEL_PREFIXES.some((prefix) => model.startsWith(prefix))
+        ? { chat_template_kwargs: { enable_thinking: false } }
+        : {}),
+      max_tokens: 4096,
       messages: [{ role: 'user', content: prompt }],
     }),
     signal: AbortSignal.timeout(timeoutMs),
