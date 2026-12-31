@@ -1,3 +1,5 @@
+<a id="native-purchases"></a>
+
 # Capacitor In-App Purchases Plugin: Native Purchases and Subscriptions
 
 Sell in-app purchases and subscriptions in your Capacitor app with StoreKit on iOS and Google Play Billing on Android, without a third-party payments service.
