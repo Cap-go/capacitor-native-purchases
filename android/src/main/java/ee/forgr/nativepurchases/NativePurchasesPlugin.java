@@ -570,6 +570,14 @@ public class NativePurchasesPlugin extends Plugin {
         }
     }
 
+    /** Bridge.reset() (WebView reload) calls this overload directly; keep it on the transactionUpdated monitor too. */
+    @Override
+    public void removeAllListeners() {
+        synchronized (transactionUpdatedLock) {
+            super.removeAllListeners();
+        }
+    }
+
     @PluginMethod(returnType = PluginMethod.RETURN_PROMISE)
     @Override
     public void removeAllListeners(PluginCall call) {

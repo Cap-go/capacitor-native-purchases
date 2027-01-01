@@ -121,6 +121,11 @@ public class NativePurchasesPluginTransactionUpdatedTest {
         assertListenerChangeWaitsForInFlightNotification("removeAllListeners", (plugin) -> plugin.removeAllListeners(call));
     }
 
+    @Test(timeout = 10_000)
+    public void bridgeResetRemoveAllListeners_waitsForInFlightTransactionUpdatedNotification() throws Exception {
+        assertListenerChangeWaitsForInFlightNotification("removeAllListeners()", NativePurchasesPlugin::removeAllListeners);
+    }
+
     private void assertListenerChangeWaitsForInFlightNotification(String name, Consumer<NativePurchasesPlugin> change) throws Exception {
         BlockingPlugin blockingPlugin = new BlockingPlugin();
         Thread emitter = new Thread(() -> blockingPlugin.notifyTransactionUpdated(new JSObject()));
