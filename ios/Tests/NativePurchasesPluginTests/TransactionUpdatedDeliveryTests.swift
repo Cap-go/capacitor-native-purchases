@@ -190,13 +190,16 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
             success: { _, _ in },
             error: { _ in }
         ))
+        let started = DispatchSemaphore(value: 0)
         let removed = DispatchSemaphore(value: 0)
 
         plugin.listenerStateLock.lock()
         DispatchQueue.global().async {
+            started.signal()
             plugin.removeAllListeners(removeCall)
             removed.signal()
         }
+        XCTAssertEqual(started.wait(timeout: .now() + 5), .success, "removal worker must reach the removeAllListeners entrypoint")
         let blockedWhileLocked = removed.wait(timeout: .now() + 0.3) == .timedOut
         XCTAssertTrue(blockedWhileLocked, "removeAllListeners must wait for an in-progress check-through-notify block")
         XCTAssertTrue(plugin.hasListeners(NativePurchasesPlugin.transactionUpdatedEventName))

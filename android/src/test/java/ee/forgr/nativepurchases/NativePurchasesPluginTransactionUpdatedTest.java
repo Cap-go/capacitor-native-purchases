@@ -21,6 +21,7 @@ import com.getcapacitor.PluginCall;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.After;
@@ -117,13 +118,26 @@ public class NativePurchasesPluginTransactionUpdatedTest {
         emitter.start();
         assertTrue(blockingPlugin.insideNotify.await(5, TimeUnit.SECONDS));
 
-        Thread attacher = new Thread(() -> blockingPlugin.addListener(call));
+        FutureTask<Void> attach = new FutureTask<>(() -> {
+            blockingPlugin.addListener(call);
+            return null;
+        });
+        Thread attacher = new Thread(attach);
         attacher.start();
-        attacher.join(300);
-        assertTrue("addListener must wait while a notification is being stored", attacher.isAlive());
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (attacher.getState() != Thread.State.BLOCKED && attacher.isAlive() && System.nanoTime() < deadline) {
+            Thread.sleep(5);
+        }
+        assertEquals(
+            "addListener must block on the monitor while a notification is being stored",
+            Thread.State.BLOCKED,
+            attacher.getState()
+        );
+        assertFalse(attach.isDone());
 
         blockingPlugin.releaseNotify.countDown();
         emitter.join(5_000);
+        attach.get(5, TimeUnit.SECONDS);
         attacher.join(5_000);
         assertFalse(attacher.isAlive());
         assertFalse(emitter.isAlive());
