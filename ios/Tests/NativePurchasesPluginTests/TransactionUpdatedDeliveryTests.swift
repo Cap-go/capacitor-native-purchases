@@ -56,6 +56,32 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
         XCTAssertTrue(finishes.finished.isEmpty)
     }
 
+    func testDeliverTransactionUpdated_coalescesParkedUpdatesForTheSameTransaction() async throws {
+        let plugin = NativePurchasesPlugin()
+        let finishes = FinishRecorder()
+        let finished = expectation(description: "finished once")
+        plugin.deliverTransactionUpdated(
+            payload: ["transactionId": "42", "revision": 1],
+            finish: finisher("stale", recorder: finishes)
+        )
+        plugin.deliverTransactionUpdated(payload: ["transactionId": "7"])
+        plugin.deliverTransactionUpdated(
+            payload: ["transactionId": "42", "revision": 2],
+            finish: finisher("latest", recorder: finishes, fulfilling: finished)
+        )
+        XCTAssertEqual(plugin.pendingTransactionUpdates.count, 2)
+
+        let (call, recorder) = try makeListenerCall()
+        plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+        plugin.flushPendingTransactionUpdates()
+
+        XCTAssertEqual(recorder.received.count, 2)
+        XCTAssertEqual(recorder.received[0]["transactionId"] as? String, "7")
+        XCTAssertEqual(recorder.received[1]["revision"] as? Int, 2)
+        await fulfillment(of: [finished], timeout: 5)
+        XCTAssertEqual(finishes.finished, ["latest"])
+    }
+
     func testFlush_deliversParkedUpdatesInOrderThenFinishesOnlyThose() async throws {
         let plugin = NativePurchasesPlugin()
         let finishes = FinishRecorder()

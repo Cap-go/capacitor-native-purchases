@@ -36,12 +36,16 @@ extension NativePurchasesPlugin {
         }
     }
 
-    /// Queues the update and delivers it when a listener exists.
+    /// Queues the update and delivers it when a listener exists. A parked update for the same transaction is replaced.
     /// The retain decision and the listener check both run on the main actor, so an update is either handed to a
     /// registered listener or kept in `pendingTransactionUpdates` (never in Capacitor's own retained bucket while no
     /// listener is attached). `addListener` hops back to the main actor to flush after the listener is registered.
     @MainActor
     func deliverTransactionUpdated(payload: [String: Any], finish: (@MainActor () async -> Void)? = nil) {
+        // Coalesce by transaction ID so a listener-free session keeps at most one (the newest) payload per transaction.
+        if let transactionId = payload["transactionId"] as? String {
+            pendingTransactionUpdates.removeAll { ($0.payload["transactionId"] as? String) == transactionId }
+        }
         pendingTransactionUpdates.append(PendingTransactionUpdate(payload: payload, finish: finish))
         flushPendingTransactionUpdates()
     }

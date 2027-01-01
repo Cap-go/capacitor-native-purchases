@@ -110,36 +110,41 @@ public class NativePurchasesPluginTransactionUpdatedTest {
 
     @Test(timeout = 10_000)
     public void addListener_waitsForInFlightTransactionUpdatedNotification() throws Exception {
-        BlockingPlugin blockingPlugin = new BlockingPlugin();
         PluginCall call = mock(PluginCall.class);
         when(call.getString("eventName")).thenReturn("someOtherEvent");
+        assertListenerChangeWaitsForInFlightNotification("addListener", (plugin) -> plugin.addListener(call));
+    }
 
+    @Test(timeout = 10_000)
+    public void removeAllListeners_waitsForInFlightTransactionUpdatedNotification() throws Exception {
+        PluginCall call = mock(PluginCall.class);
+        assertListenerChangeWaitsForInFlightNotification("removeAllListeners", (plugin) -> plugin.removeAllListeners(call));
+    }
+
+    private void assertListenerChangeWaitsForInFlightNotification(String name, Consumer<NativePurchasesPlugin> change) throws Exception {
+        BlockingPlugin blockingPlugin = new BlockingPlugin();
         Thread emitter = new Thread(() -> blockingPlugin.notifyTransactionUpdated(new JSObject()));
         emitter.start();
         assertTrue(blockingPlugin.insideNotify.await(5, TimeUnit.SECONDS));
 
-        FutureTask<Void> attach = new FutureTask<>(() -> {
-            blockingPlugin.addListener(call);
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            change.accept(blockingPlugin);
             return null;
         });
-        Thread attacher = new Thread(attach);
-        attacher.start();
+        Thread worker = new Thread(task);
+        worker.start();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (attacher.getState() != Thread.State.BLOCKED && attacher.isAlive() && System.nanoTime() < deadline) {
+        while (worker.getState() != Thread.State.BLOCKED && worker.isAlive() && System.nanoTime() < deadline) {
             Thread.sleep(5);
         }
-        assertEquals(
-            "addListener must block on the monitor while a notification is being stored",
-            Thread.State.BLOCKED,
-            attacher.getState()
-        );
-        assertFalse(attach.isDone());
+        assertEquals(name + " must block on the monitor while a notification is in flight", Thread.State.BLOCKED, worker.getState());
+        assertFalse(task.isDone());
 
         blockingPlugin.releaseNotify.countDown();
         emitter.join(5_000);
-        attach.get(5, TimeUnit.SECONDS);
-        attacher.join(5_000);
-        assertFalse(attacher.isAlive());
+        task.get(5, TimeUnit.SECONDS);
+        worker.join(5_000);
+        assertFalse(worker.isAlive());
         assertFalse(emitter.isAlive());
     }
 

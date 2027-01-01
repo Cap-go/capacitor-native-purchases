@@ -562,7 +562,9 @@ public class NativePurchasesPlugin extends Plugin {
     @Override
     public void removeListener(PluginCall call) {
         String eventName = call.getString("eventName");
-        super.removeListener(call);
+        synchronized (transactionUpdatedLock) {
+            super.removeListener(call);
+        }
         if (TRANSACTION_UPDATED_EVENT.equals(eventName) && !hasListeners(TRANSACTION_UPDATED_EVENT)) {
             billingExecutor.execute(this::disconnectTransactionUpdatesBillingClient);
         }
@@ -572,7 +574,9 @@ public class NativePurchasesPlugin extends Plugin {
     @Override
     public void removeAllListeners(PluginCall call) {
         boolean hadTransactionUpdatedListeners = hasListeners(TRANSACTION_UPDATED_EVENT);
-        super.removeAllListeners(call);
+        synchronized (transactionUpdatedLock) {
+            super.removeAllListeners(call);
+        }
         if (hadTransactionUpdatedListeners) {
             billingExecutor.execute(this::disconnectTransactionUpdatesBillingClient);
         }
@@ -693,7 +697,7 @@ public class NativePurchasesPlugin extends Plugin {
     }
 
     /**
-     * Emits transactionUpdated. Shares a monitor with addListener so the retain decision (no listener, keep the payload)
+     * Emits transactionUpdated. Shares a monitor with addListener, removeListener and removeAllListeners so the retain decision (no listener, keep the payload)
      * and the replay on attach cannot interleave: a payload is either retained before the new listener attaches and
      * replayed to it, or it finds the listener already registered.
      */
