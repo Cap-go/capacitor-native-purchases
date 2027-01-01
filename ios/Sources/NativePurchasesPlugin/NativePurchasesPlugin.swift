@@ -31,6 +31,10 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
     var autoFinishTransactions: Bool = true
     private var transactionUpdatesTask: Task<Void, Never>?
     @MainActor var pendingTransactionUpdates = [PendingTransactionUpdate]()
+    /// IDs of transactions finished outside the transactionUpdated path (finishTransaction, acknowledgePurchase,
+    /// purchaseProduct auto-finish). An update for one of them, even one still being built, is never finished again
+    /// nor reported with `needsFinish`. Holds only ID strings.
+    @MainActor var externallyFinishedTransactionIds = Set<String>()
     /// Serializes listener registration, both listener-removal entrypoints and the listener-check-through-notification
     /// block of the transactionUpdated flush. Capacitor runs removeListener/removeAllListeners on its background bridge queue.
     let listenerStateLock = NSRecursiveLock()

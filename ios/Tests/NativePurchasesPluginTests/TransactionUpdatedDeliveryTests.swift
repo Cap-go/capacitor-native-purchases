@@ -121,6 +121,25 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
         XCTAssertTrue(finishes.finished.isEmpty)
     }
 
+    func testMarkParkedTransactionUpdateFinished_beforeTheUpdateIsQueuedAlsoDropsItsFinisher() async throws {
+        for autoFinish in [false, true] {
+            let plugin = NativePurchasesPlugin()
+            let finishes = FinishRecorder()
+            plugin.applyAutoFinishTransactionsSetting(autoFinish)
+            plugin.markParkedTransactionUpdateFinished(transactionId: "55")
+            plugin.deliverTransactionUpdated(payload: ["transactionId": "55"], finish: finisher("55", recorder: finishes))
+
+            let (call, recorder) = try makeListenerCall()
+            plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+            plugin.flushPendingTransactionUpdates()
+            for _ in 0..<5 { await Task.yield() }
+
+            XCTAssertEqual(recorder.received.count, 1, "autoFinish=\(autoFinish)")
+            XCTAssertNil(recorder.received.first?["needsFinish"], "autoFinish=\(autoFinish)")
+            XCTAssertTrue(finishes.finished.isEmpty, "autoFinish=\(autoFinish)")
+        }
+    }
+
     func testFlush_deliversParkedUpdatesInOrderThenFinishesOnlyThose() async throws {
         let plugin = NativePurchasesPlugin()
         let finishes = FinishRecorder()

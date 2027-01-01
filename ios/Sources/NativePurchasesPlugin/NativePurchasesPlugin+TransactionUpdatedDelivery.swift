@@ -48,6 +48,11 @@ extension NativePurchasesPlugin {
         if let transactionId = payload["transactionId"] as? String {
             pendingTransactionUpdates.removeAll { ($0.payload["transactionId"] as? String) == transactionId }
         }
+        var finish = finish
+        if let transactionId = payload["transactionId"] as? String,
+           listenerStateLock.withLock({ externallyFinishedTransactionIds.contains(transactionId) }) {
+            finish = nil
+        }
         pendingTransactionUpdates.append(PendingTransactionUpdate(payload: payload, finish: finish))
         flushPendingTransactionUpdates()
     }
@@ -85,11 +90,12 @@ extension NativePurchasesPlugin {
     }
 
     /// Called after the app (or the purchase flow) finished a transaction outside the transactionUpdated path.
-    /// A parked update for it is kept for replay, but without a finisher, so it is neither finished again nor
-    /// reported with `needsFinish: true`.
+    /// A parked update for it, or one delivered later (for example still being built when the app finished it),
+    /// is kept for replay but without a finisher, so it is neither finished again nor reported with `needsFinish: true`.
     @MainActor
     func markParkedTransactionUpdateFinished(transactionId: String) {
         listenerStateLock.withLock {
+            externallyFinishedTransactionIds.insert(transactionId)
             pendingTransactionUpdates = pendingTransactionUpdates.map { update in
                 guard update.finish != nil, (update.payload["transactionId"] as? String) == transactionId else { return update }
                 return PendingTransactionUpdate(payload: update.payload, finish: nil)
