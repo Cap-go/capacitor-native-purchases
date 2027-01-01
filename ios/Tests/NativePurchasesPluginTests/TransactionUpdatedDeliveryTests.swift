@@ -101,6 +101,26 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
         XCTAssertTrue(plugin.pendingTransactionUpdates.isEmpty)
     }
 
+    func testMarkParkedTransactionUpdateFinished_replaysWithoutNeedsFinishOrSecondFinish() async throws {
+        let plugin = NativePurchasesPlugin()
+        let finishes = FinishRecorder()
+        plugin.applyAutoFinishTransactionsSetting(false)
+        plugin.deliverTransactionUpdated(payload: ["transactionId": "99"], finish: finisher("99", recorder: finishes))
+        plugin.deliverTransactionUpdated(payload: ["transactionId": "100"], finish: finisher("100", recorder: finishes))
+
+        plugin.markParkedTransactionUpdateFinished(transactionId: "99")
+        let (call, recorder) = try makeListenerCall()
+        plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+        plugin.flushPendingTransactionUpdates()
+        for _ in 0..<5 { await Task.yield() }
+
+        XCTAssertEqual(recorder.received.count, 2)
+        XCTAssertEqual(recorder.received[0]["transactionId"] as? String, "99")
+        XCTAssertNil(recorder.received[0]["needsFinish"], "an already finished transaction must not be reported as needing finish")
+        XCTAssertEqual(recorder.received[1]["needsFinish"] as? Bool, true)
+        XCTAssertTrue(finishes.finished.isEmpty)
+    }
+
     func testFlush_deliversParkedUpdatesInOrderThenFinishesOnlyThose() async throws {
         let plugin = NativePurchasesPlugin()
         let finishes = FinishRecorder()

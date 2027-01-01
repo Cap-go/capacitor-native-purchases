@@ -84,6 +84,19 @@ extension NativePurchasesPlugin {
         }
     }
 
+    /// Called after the app (or the purchase flow) finished a transaction outside the transactionUpdated path.
+    /// A parked update for it is kept for replay, but without a finisher, so it is neither finished again nor
+    /// reported with `needsFinish: true`.
+    @MainActor
+    func markParkedTransactionUpdateFinished(transactionId: String) {
+        listenerStateLock.withLock {
+            pendingTransactionUpdates = pendingTransactionUpdates.map { update in
+                guard update.finish != nil, (update.payload["transactionId"] as? String) == transactionId else { return update }
+                return PendingTransactionUpdate(payload: update.payload, finish: nil)
+            }
+        }
+    }
+
     @MainActor
     func transactionFinisher(for transaction: Transaction) -> @MainActor () async -> Void {
         { [weak self] in
