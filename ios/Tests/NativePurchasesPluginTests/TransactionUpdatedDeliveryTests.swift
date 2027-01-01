@@ -82,6 +82,25 @@ final class TransactionUpdatedDeliveryTests: XCTestCase {
         XCTAssertEqual(finishes.finished, ["latest"])
     }
 
+    func testFlush_appliesAutoFinishSettingAtDeliveryNotAtParking() async throws {
+        let plugin = NativePurchasesPlugin()
+        let finishes = FinishRecorder()
+        XCTAssertTrue(plugin.autoFinishTransactions)
+        plugin.deliverTransactionUpdated(payload: ["transactionId": "1"], finish: finisher("parked", recorder: finishes))
+
+        plugin.applyAutoFinishTransactionsSetting(false)
+        let (call, recorder) = try makeListenerCall()
+        plugin.addEventListener(NativePurchasesPlugin.transactionUpdatedEventName, listener: call)
+        plugin.flushPendingTransactionUpdates()
+        for _ in 0..<5 { await Task.yield() }
+        try await Task.sleep(nanoseconds: 50_000_000)
+
+        XCTAssertEqual(recorder.received.count, 1)
+        XCTAssertEqual(recorder.received.first?["needsFinish"] as? Bool, true)
+        XCTAssertTrue(finishes.finished.isEmpty, "manual mode set before delivery must leave the transaction unfinished")
+        XCTAssertTrue(plugin.pendingTransactionUpdates.isEmpty)
+    }
+
     func testFlush_deliversParkedUpdatesInOrderThenFinishesOnlyThose() async throws {
         let plugin = NativePurchasesPlugin()
         let finishes = FinishRecorder()

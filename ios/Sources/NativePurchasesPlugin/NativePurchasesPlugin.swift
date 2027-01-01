@@ -52,7 +52,10 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     func applyAutoFinishTransactionsSetting(_ value: Bool) {
-        autoFinishTransactions = value
+        // Same lock as the transactionUpdated flush, which reads the setting when it delivers a parked update.
+        listenerStateLock.withLock {
+            autoFinishTransactions = value
+        }
     }
 
     private func startTransactionUpdatesListener() {
@@ -62,19 +65,16 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard !Task.isCancelled else { break }
                 switch result {
                 case .verified(let transaction):
-                    let shouldFinish = await MainActor.run { self?.autoFinishTransactions ?? true }
-                    var payload = await TransactionHelpers.buildTransactionResponse(
+                    let payload = await TransactionHelpers.buildTransactionResponse(
                         from: transaction,
                         jwsRepresentation: result.jwsRepresentation,
                         alwaysIncludeWillCancel: true
                     )
-                    if !shouldFinish {
-                        payload["needsFinish"] = true
-                    }
+                    // autoFinishTransactions is applied when the update is actually delivered (see
+                    // flushPendingTransactionUpdates), so a configure() call made before the first listener wins.
                     await MainActor.run {
                         guard let self else { return }
-                        let finish = shouldFinish ? self.transactionFinisher(for: transaction) : nil
-                        self.deliverTransactionUpdated(payload: payload, finish: finish)
+                        self.deliverTransactionUpdated(payload: payload, finish: self.transactionFinisher(for: transaction))
                     }
                 case .unverified(let transaction, let error):
                     await MainActor.run {

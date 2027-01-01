@@ -3,7 +3,9 @@ import StoreKit
 
 struct PendingTransactionUpdate {
     let payload: [String: Any]
-    /// Runs only after the payload was handed to a registered JS listener. nil when nothing must be finished.
+    /// Finishes the transaction. Runs only after the payload was handed to a registered JS listener and only when
+    /// `autoFinishTransactions` is true at that moment; otherwise the payload is emitted with `needsFinish: true`.
+    /// nil when nothing can be finished.
     let finish: (@MainActor () async -> Void)?
 }
 
@@ -50,20 +52,30 @@ extension NativePurchasesPlugin {
         flushPendingTransactionUpdates()
     }
 
-    /// Emits every queued update in order, then finishes exactly the transactions that were emitted.
+    /// Emits every queued update in order, then finishes exactly the transactions that were emitted while
+    /// `autoFinishTransactions` is true (read under the same lock `configure()` writes it with).
     /// Updates stay queued (and their transactions unfinished, so StoreKit can redeliver them) while no listener exists.
     @MainActor
     func flushPendingTransactionUpdates() {
-        let batch: [PendingTransactionUpdate] = listenerStateLock.withLock {
+        let finishers: [@MainActor () async -> Void] = listenerStateLock.withLock {
             guard hasListeners(Self.transactionUpdatedEventName), !pendingTransactionUpdates.isEmpty else { return [] }
             let batch = pendingTransactionUpdates
             pendingTransactionUpdates = []
+            let autoFinish = autoFinishTransactions
+            var finishers: [@MainActor () async -> Void] = []
             for update in batch {
-                notifyListeners(Self.transactionUpdatedEventName, data: update.payload, retainUntilConsumed: true)
+                var payload = update.payload
+                if let finish = update.finish {
+                    if autoFinish {
+                        finishers.append(finish)
+                    } else {
+                        payload["needsFinish"] = true
+                    }
+                }
+                notifyListeners(Self.transactionUpdatedEventName, data: payload, retainUntilConsumed: true)
             }
-            return batch
+            return finishers
         }
-        let finishers = batch.compactMap { $0.finish }
         guard !finishers.isEmpty else { return }
         Task { @MainActor in
             for finish in finishers {
