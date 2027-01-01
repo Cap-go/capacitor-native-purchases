@@ -117,6 +117,7 @@ public class NativePurchasesPlugin extends Plugin {
     private static final long BILLING_SETUP_TIMEOUT_SECONDS = 5;
     private static final long[] BILLING_CONNECTION_BACKOFF_MS = { 0, 1000 };
     private final Object billingClientLock = new Object();
+    private final Object transactionUpdatedLock = new Object();
     private final ExecutorService billingExecutor = Executors.newSingleThreadExecutor((r) -> {
         Thread thread = new Thread(r, "NativePurchases-Billing");
         thread.setDaemon(true);
@@ -549,7 +550,9 @@ public class NativePurchasesPlugin extends Plugin {
     public void addListener(PluginCall call) {
         String eventName = call.getString("eventName");
         boolean firstTransactionUpdatedListener = TRANSACTION_UPDATED_EVENT.equals(eventName) && !hasListeners(TRANSACTION_UPDATED_EVENT);
-        super.addListener(call);
+        synchronized (transactionUpdatedLock) {
+            super.addListener(call);
+        }
         if (firstTransactionUpdatedListener) {
             billingExecutor.execute(this::ensureTransactionUpdatesBillingClient);
         }
@@ -559,9 +562,19 @@ public class NativePurchasesPlugin extends Plugin {
     @Override
     public void removeListener(PluginCall call) {
         String eventName = call.getString("eventName");
-        super.removeListener(call);
+        synchronized (transactionUpdatedLock) {
+            super.removeListener(call);
+        }
         if (TRANSACTION_UPDATED_EVENT.equals(eventName) && !hasListeners(TRANSACTION_UPDATED_EVENT)) {
             billingExecutor.execute(this::disconnectTransactionUpdatesBillingClient);
+        }
+    }
+
+    /** Bridge.reset() (WebView reload) calls this overload directly; keep it on the transactionUpdated monitor too. */
+    @Override
+    public void removeAllListeners() {
+        synchronized (transactionUpdatedLock) {
+            super.removeAllListeners();
         }
     }
 
@@ -569,7 +582,9 @@ public class NativePurchasesPlugin extends Plugin {
     @Override
     public void removeAllListeners(PluginCall call) {
         boolean hadTransactionUpdatedListeners = hasListeners(TRANSACTION_UPDATED_EVENT);
-        super.removeAllListeners(call);
+        synchronized (transactionUpdatedLock) {
+            super.removeAllListeners(call);
+        }
         if (hadTransactionUpdatedListeners) {
             billingExecutor.execute(this::disconnectTransactionUpdatesBillingClient);
         }
@@ -689,6 +704,17 @@ public class NativePurchasesPlugin extends Plugin {
         queryUnacknowledgedPurchasesForTransactionUpdated(client, BillingClient.ProductType.SUBS);
     }
 
+    /**
+     * Emits transactionUpdated. Shares a monitor with addListener, removeListener and removeAllListeners so the retain decision (no listener, keep the payload)
+     * and the replay on attach cannot interleave: a payload is either retained before the new listener attaches and
+     * replayed to it, or it finds the listener already registered.
+     */
+    protected void notifyTransactionUpdated(JSObject payload) {
+        synchronized (transactionUpdatedLock) {
+            notifyListeners(TRANSACTION_UPDATED_EVENT, payload, true);
+        }
+    }
+
     private void queryUnacknowledgedPurchasesForTransactionUpdated(BillingClient client, String billingProductType) {
         final String productType = productTypeForBillingQuery(billingProductType);
         QueryPurchasesParams params = QueryPurchasesParams.newBuilder().setProductType(billingProductType).build();
@@ -758,7 +784,7 @@ public class NativePurchasesPlugin extends Plugin {
                         if (!purchase.isAcknowledged()) {
                             payload.put("needsFinish", true);
                         }
-                        notifyListeners(TRANSACTION_UPDATED_EVENT, payload);
+                        notifyTransactionUpdated(payload);
                         return false;
                     }
                     if (trackFinishOnUpdatesClient) {
@@ -778,7 +804,7 @@ public class NativePurchasesPlugin extends Plugin {
                                 maybeFinishDeferredUpdatesClientDisconnect();
                             }
                         }
-                        notifyListeners(TRANSACTION_UPDATED_EVENT, payload);
+                        notifyTransactionUpdated(payload);
                     });
                     return trackFinishOnEphemeralClient;
                 } else if (action == PurchaseAction.ACKNOWLEDGE && !purchase.isAcknowledged()) {
@@ -788,7 +814,7 @@ public class NativePurchasesPlugin extends Plugin {
                 payload.put("needsFinish", true);
             }
         }
-        notifyListeners(TRANSACTION_UPDATED_EVENT, payload);
+        notifyTransactionUpdated(payload);
         return false;
     }
 

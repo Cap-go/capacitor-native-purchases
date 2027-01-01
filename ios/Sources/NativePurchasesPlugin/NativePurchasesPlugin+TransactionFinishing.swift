@@ -70,6 +70,20 @@ extension NativePurchasesPlugin {
         transactionIdString: String,
         allowUnverified: Bool = false
     ) async throws {
+        try await finishStoreKitTransactionUnchecked(
+            transactionId: transactionId,
+            transactionIdString: transactionIdString,
+            allowUnverified: allowUnverified
+        )
+        // A parked transactionUpdated payload for this transaction must not be replayed as unfinished or finished twice.
+        await MainActor.run { markParkedTransactionUpdateFinished(transactionId: transactionIdString) }
+    }
+
+    private func finishStoreKitTransactionUnchecked(
+        transactionId: UInt64,
+        transactionIdString: String,
+        allowUnverified: Bool
+    ) async throws {
         for await result in Transaction.unfinished {
             switch result {
             case .verified(let transaction) where transaction.id == transactionId:

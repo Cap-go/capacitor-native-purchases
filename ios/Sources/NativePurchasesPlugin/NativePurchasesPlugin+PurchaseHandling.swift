@@ -19,6 +19,7 @@ extension NativePurchasesPlugin {
                 if autoFinish {
                     NativePurchasesLog.debug("Auto-finishing verified transaction")
                     await transaction.finish()
+                    markParkedTransactionUpdateFinished(transactionId: String(transaction.id))
                 } else {
                     NativePurchasesLog.debug("Manual finish required for verified transaction")
                     response["needsFinish"] = true
